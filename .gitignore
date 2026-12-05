@@ -1,0 +1,6 @@
+build/
+.vscode/
+*.exe
+inventory.csv
+inventory.csv.tmp
+inventory.csv.bak
