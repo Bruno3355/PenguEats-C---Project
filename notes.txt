@@ -1,0 +1,2 @@
+// IngredientRepository.cpp / UI
+clear() method:     // Remember to later request confirmation from the user before clearing the ingredients (prevent user mistake)
