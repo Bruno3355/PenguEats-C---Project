@@ -2,9 +2,12 @@
 #include <string>
 #include "data/entities/Types.hpp"
 
-namespace penguEats {
-    struct Ingredient {
+namespace penguEats
+{
+    struct Ingredient
+    {
         int id = 0;
+        bool active = true;
         std::string name;
         std::string description;
         Category category = Category::Other;
