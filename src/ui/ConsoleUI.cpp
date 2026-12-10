@@ -1,6 +1,6 @@
 #include <iostream>
 #include <string>
-#include "ConsoleUI.hpp"
+#include "ui/ConsoleUI.hpp"
 
 namespace penguEats
 {

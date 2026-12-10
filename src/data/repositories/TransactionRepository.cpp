@@ -46,4 +46,10 @@ namespace penguEats
         _items.clear();
         _nextId = 1;
     }
+
+    const Transaction *TransactionRepository::last() const
+    {
+        return _items.empty() ? nullptr : &_items.back();
+    }
+
 }

@@ -14,6 +14,7 @@ namespace penguEats
         const std::vector<Transaction> &all() const;
         std::vector<Transaction> findByIngredient(int ingredientId) const;
         std::size_t size() const;
+        const Transaction *last() const;
         void clear();
 
     private:
