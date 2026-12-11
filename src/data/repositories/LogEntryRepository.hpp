@@ -7,7 +7,7 @@ namespace penguEats
 {
 
     // ToDo: append, last, restore, all
-    class LogRepository
+    class LogEntryRepository
     {
     public:
         int add(LogEntry entry);

@@ -5,7 +5,7 @@
 namespace penguEats
 {
 
-    int LogRepository::add(LogEntry entry)
+    int LogEntryRepository::add(LogEntry entry)
     {
         entry.id = _nextId++;
         const int id = entry.id;
@@ -13,28 +13,28 @@ namespace penguEats
         return id;
     }
 
-    void LogRepository::restore(const LogEntry &entry)
+    void LogEntryRepository::restore(const LogEntry &entry)
     {
         _items.push_back(entry);
         _nextId = std::max(_nextId, entry.id + 1);
     }
 
-    const std::vector<LogEntry> &LogRepository::all() const
+    const std::vector<LogEntry> &LogEntryRepository::all() const
     {
         return _items;
     }
 
-    std::size_t LogRepository::size() const
+    std::size_t LogEntryRepository::size() const
     {
         return _items.size();
     }
 
-    const LogEntry *LogRepository::last() const
+    const LogEntry *LogEntryRepository::last() const
     {
         return _items.empty() ? nullptr : &_items.back();
     }
 
-    void LogRepository::clear()
+    void LogEntryRepository::clear()
     {
         _items.clear();
         _nextId = 1;
