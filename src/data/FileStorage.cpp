@@ -484,6 +484,6 @@ namespace penguEats
         std::error_code ec;
         out.close();
         std::filesystem::rename(tmpPath, _filePath, ec);
-        return !ec;
+        return !ec; // Success = True, Error = False
     }
 }

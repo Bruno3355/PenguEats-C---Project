@@ -6,7 +6,7 @@ namespace penguEats
 {
     struct Ingredient
     {
-        // Reminder: Whenever create a new data member, also update FileStorage.cpp
+        // Reminder: Whenever create a new data member, also update FileStorage.cpp and InventoryService.hpp
         int id = 0;
         bool active = true;
         std::string name;
