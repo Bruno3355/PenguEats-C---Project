@@ -351,4 +351,137 @@ namespace penguEats
         }
         return matches;
     }
+
+    // Transactions
+    ServiceResult InventoryService::recordTransaction(int ingredientId, TxType type, int supplierId, int amount, const ::std::string &note)
+    {
+        if (ingredientId <= 0)
+        {
+            return {false, "Invalid ingredient ID.", 0};
+        }
+        if (supplierId < 0)
+        {
+            return {false, "Supplier ID cannot be negative", 0};
+        }
+        if (amount == 0)
+        {
+            return {false, "Transaction amount cannot be zero.", 0};
+        }
+        if ((type == TxType::In || type == TxType::Out) && amount < 0)
+        {
+            return {false, "Amount must be positive for In and Out transactions.", 0};
+        }
+
+        int txId = 0;
+        {
+            std::scoped_lock lock(_store.mutex());
+            Ingredient *existing = _store.ingredients.findMutable(ingredientId);
+            if (existing == nullptr || !existing->active)
+            {
+                return {false, "Active ingredient not found.", 0};
+            }
+            if (supplierId > 0 && !_store.suppliers.find(supplierId))
+            {
+                return {false, "Referenced supplier does not exist.", 0};
+            }
+
+            int delta = 0;
+            if (type == TxType::In)
+            {
+                delta = amount;
+            }
+            else if (type == TxType::Out)
+            {
+                delta = -amount;
+            }
+            else
+            {
+                delta = amount;
+            }
+
+            const long long nextQty = static_cast<long long>(existing->quantity) + delta;
+            if (nextQty < 0)
+            {
+                return {false, "insufficient stock for requested operation.", 0};
+            }
+
+            existing->quantity = static_cast<int>(nextQty);
+
+            Transaction tx{};
+            tx.ingredientId = ingredientId;
+            tx.type = type;
+            tx.supplierId = supplierId;
+            tx.amount = amount;
+            tx.note = note;
+            tx.timestamp = std::chrono::system_clock::now();
+            txId = _store.transactions.add(std::move(tx));
+
+            appendLog(EntityType::Transaction, txId, Action::Record, "Recorded " + std::string(toString(type)) + " (" + std::to_string(amount) + ") on ingredient #" + std::to_string(ingredientId));
+        }
+
+        if (!persist())
+        {
+            return {false, "Transaction recorded in memory, but saving to disk failed.", txId};
+        }
+
+        return {true, "Transaction recorded.", txId};
+    }
+
+    ServiceResult InventoryService::undoLastTransaction()
+    {
+        int undoneTxId = 0;
+        {
+            std::scoped_lock lock(_store.mutex());
+            const auto &txs = _store.transactions.all();
+            if (txs.empty())
+            {
+                return {false, "No transactions to undo.", 0};
+            }
+
+            const Transaction &lastTx = txs.back();
+            undoneTxId = lastTx.id;
+            Ingredient *ing = _store.ingredients.findMutable(lastTx.ingredientId);
+            if (ing == nullptr)
+            {
+                return {false, "Target ingredient no longer exists.", undoneTxId};
+            }
+
+            int appliedDelta = 0;
+            if (lastTx.type == TxType::In)
+            {
+                appliedDelta = lastTx.amount;
+            }
+            else if (lastTx.type == TxType::Out)
+            {
+                appliedDelta = -lastTx.amount;
+            }
+            else
+            {
+                appliedDelta = lastTx.amount;
+            }
+
+            const long long restoredQty = static_cast<long long>(ing->quantity) - appliedDelta;
+            if (restoredQty < 0)
+            {
+                return {false, "Cannot undo transaction: resulting stock would be negative.", undoneTxId};
+            }
+            ing->quantity = static_cast<int>(restoredQty);
+            _store.transactions.removeLast();
+
+            appendLog(EntityType::Transaction, undoneTxId, Action::Undo, "Undid transaction #" + std::to_string(undoneTxId) + " on ingredient #" + std::to_string(lastTx.ingredientId));
+        }
+
+        if (!persist())
+        {
+            return {false, "Undo applied in memory, but saving to disk failed.", undoneTxId};
+        }
+        return {true, "Last transaction undone.", undoneTxId};
+    }
+
+    std::vector<Transaction> InventoryService::listTransactions() const
+    {
+        std::scoped_lock lock(_store.mutex());
+        const auto &items = _store.transactions.all();
+        return std::vector<Transaction>(items.begin(), items.end());
+    }
 }

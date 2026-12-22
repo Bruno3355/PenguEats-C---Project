@@ -52,4 +52,15 @@ namespace penguEats
         return _items.empty() ? nullptr : &_items.back();
     }
 
+    bool TransactionRepository::removeLast()
+    {
+        if (_items.empty())
+        {
+            return false;
+        }
+
+        _items.pop_back();
+        return true;
+    }
+
 }
