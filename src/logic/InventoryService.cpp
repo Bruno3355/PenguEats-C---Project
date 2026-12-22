@@ -172,4 +172,183 @@ namespace penguEats
         const auto &items = _store.suppliers.all();
         return std::vector<Supplier>(items.begin(), items.end());
     }
+
+    // Ingredients
+    ServiceResult InventoryService::createIngredient(const IngredientInput &input)
+    {
+        std::string errorMessage;
+        if (!isValidIngredientInput(input, errorMessage))
+        {
+            return {false, errorMessage, 0};
+        }
+
+        int newId = 0;
+        {
+            std::scoped_lock lock(_store.mutex());
+            if (input.supplierId > 0 && !_store.suppliers.find(input.supplierId))
+            {
+                return {false, "Referenced supplier does not exist.", 0};
+            }
+
+            const auto now = std::chrono::system_clock::now();
+            Ingredient ing{};
+            ing.active = true;
+            ing.name = input.name;
+            ing.description = input.description;
+            ing.category = input.category;
+            ing.freshness = input.freshness;
+            ing.expiresAt = input.expiresAt;
+            ing.cost = input.cost;
+            ing.quantity = input.quantity;
+            ing.minStock = input.minStock;
+            ing.supplierId = input.supplierId;
+            ing.createdAt = now;
+
+            newId = _store.ingredients.add(std::move(ing));
+
+            if (input.quantity > 0)
+            {
+                Transaction tx{};
+                tx.ingredientId = newId;
+                tx.type = TxType::In;
+                tx.supplierId = input.supplierId;
+                tx.amount = input.quantity;
+                tx.note = "Initial stock";
+                tx.timestamp = now;
+                _store.transactions.add(std::move(tx));
+            }
+
+            appendLog(EntityType::Ingredient, newId, Action::Create, "Created ingredient '" + input.name + "' (qty=" + std::to_string(input.quantity) + ", cost=" + formatCost(input.cost) + ")");
+        }
+        if (!persist)
+        {
+            return {false, "Ingredient created in memory, but saving to disk failed.", newId};
+        }
+
+        return {true, "Ingredient created", newId};
+    }
+
+    ServiceResult InventoryService::updateIngredient(int id, const IngredientInput &input)
+    {
+        if (id <= 0)
+        {
+            return {false, "Invalid ingredient ID.", 0};
+        }
+
+        std::string errorMessage;
+        if (!isValidIngredientInput(input, errorMessage))
+        {
+            return {false, errorMessage, id};
+        }
+
+        {
+            std::scoped_lock lock(_store.mutex());
+            Ingredient *existing = _store.ingredients.findMutable(id);
+            if (existing == nullptr || !existing->active)
+            {
+                return {false, "Ingredient not found.", id};
+            }
+
+            if (input.supplierId > 0 && _store.suppliers.find(input.supplierId) == nullptr)
+            {
+                return {false, "Referenced supplier does not exist.", id};
+            }
+            existing->name = input.name;
+            existing->description = input.description;
+            existing->category = input.category;
+            existing->freshness = input.freshness;
+            existing->expiresAt = input.expiresAt;
+            existing->cost = input.cost;
+            existing->quantity = input.quantity;
+            existing->minStock = input.minStock;
+            existing->supplierId = input.supplierId;
+            appendLog(EntityType::Ingredient, id, Action::Update, "Updated ingredient '" + input.name + "'");
+        }
+
+        if (!persist())
+        {
+            return {false, "Ingredient updated in memory, but saving to disk failed.", id};
+        }
+
+        return {true, "Ingredient updated.", id};
+    }
+
+    ServiceResult InventoryService::removeIngredient(int id)
+    {
+        if (id <= 0)
+        {
+            return {false, "Invalid ingredient ID.", 0};
+        }
+
+        std::string ingredientName;
+        {
+            std::scoped_lock lock(_store.mutex());
+            Ingredient *existing = _store.ingredients.findMutable(id);
+            if (existing == nullptr || !existing->active)
+            {
+                return {false, "Active ingredient not found.", id};
+            }
+
+            existing->active = false;
+            ingredientName = existing->name;
+            appendLog(EntityType::Ingredient, id, Action::Remove, "Archived Ingredient '" + ingredientName + "'");
+        }
+
+        if (!persist())
+        {
+            return {
+                false, "Ingredient archived in memory, but saving to disk failed.", id};
+        }
+
+        return {true, "Ingredient removed.", id};
+    }
+
+    std::optional<Ingredient> InventoryService::findIngredientById(int id) const
+    {
+        std::scoped_lock lock(_store.mutex());
+        const Ingredient *found = _store.ingredients.find(id);
+        if (found == nullptr)
+        {
+            return std::nullopt;
+        }
+        return *found;
+    }
+
+    std::vector<Ingredient> InventoryService::searchIngredients(const IngredientFilter &filter) const
+    {
+        std::scoped_lock lock(_store.mutex());
+        const std::string needle = toLowerCopy(filter.nameQuery);
+        std::vector<Ingredient> matches;
+
+        for (const auto &ing : _store.ingredients.all())
+        {
+            if (!filter.includeInactive && !ing.active)
+            {
+                continue;
+            }
+            if (filter.category && ing.category != *filter.category)
+            {
+                continue;
+            }
+            if (filter.freshness && ing.freshness != *filter.freshness)
+            {
+                continue;
+            }
+            if (filter.supplierId && ing.supplierId != *filter.supplierId)
+            {
+                continue;
+            }
+            if (!needle.empty())
+            {
+                const std::string hayName = toLowerCopy(ing.name);
+                const std::string hayDesc = toLowerCopy(ing.description);
+                if (hayName.find(needle) == std::string::npos && hayDesc.find(needle) == std::string::npos)
+                {
+                    continue;
+                }
+            }
+            matches.push_back(ing);
+        }
+        return matches;
+    }
 }
