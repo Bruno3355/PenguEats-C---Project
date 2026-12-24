@@ -484,4 +484,76 @@ namespace penguEats
         const auto &items = _store.transactions.all();
         return std::vector<Transaction>(items.begin(), items.end());
     }
+
+    std::vector<Ingredient> InventoryService::getLowStockIngredients() const
+    {
+        std::scoped_lock lock(_store.mutex());
+        std::vector<Ingredient> lowStock;
+        for (const auto &ing : _store.ingredients.all())
+        {
+            if (ing.active && ing.quantity <= ing.minStock)
+            {
+                lowStock.push_back(ing);
+            }
+        }
+        return lowStock;
+    }
+
+    std::vector<Ingredient> InventoryService::getExpiringSoon(int days) const
+    {
+        std::scoped_lock lock;
+        std::vector<Ingredient> expiring;
+        if (days < 0)
+        {
+            return expiring;
+        }
+
+        const auto now = std::chrono::system_clock::now();
+        const auto cutoff = now + std::chrono::hours(24 * days);
+
+        for (const auto &ing : _store.ingredients.all())
+        {
+            if (ing.active && ing.expiresAt <= cutoff)
+            {
+                expiring.push_back(ing);
+            }
+        }
+        return expiring;
+    }
+
+    InventoryStats InventoryService::getStats(int expiringSoonDays) const
+    {
+        std::scoped_lock lock(_store.mutex());
+        InventoryStats stats{};
+        stats.totalSuppliers = static_cast<int>(_store.suppliers.all().size());
+
+        const auto now = std::chrono::system_clock::now();
+        const auto cutoff = now + std::chrono::hours(std::max(0, expiringSoonDays) * 24);
+
+        for (const auto &ing : _store.ingredients.all())
+        {
+            if (!ing.active)
+            {
+                continue;
+            }
+            ++stats.activeIngredients;
+            if (ing.quantity <= ing.minStock)
+            {
+                ++stats.lowStockCount;
+            }
+            if (expiringSoonDays >= 0 && ing.expiresAt <= cutoff)
+            {
+                ++stats.expiringSoonCount;
+            }
+            stats.totalInventoryValue += ing.cost * static_cast<double>(ing.quantity);
+        }
+        return stats;
+    }
+
+    std::vector<LogEntry> InventoryService::listLogs() const
+    {
+        std::scoped_lock lock(_store.mutex());
+        const auto &items = _store.logs.all();
+        return std::vector<LogEntry>(items.begin(), items.end());
+    }
 }
