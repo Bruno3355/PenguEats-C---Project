@@ -220,7 +220,7 @@ namespace penguEats
 
             appendLog(EntityType::Ingredient, newId, Action::Create, "Created ingredient '" + input.name + "' (qty=" + std::to_string(input.quantity) + ", cost=" + formatCost(input.cost) + ")");
         }
-        if (!persist)
+        if (!persist())
         {
             return {false, "Ingredient created in memory, but saving to disk failed.", newId};
         }
@@ -501,7 +501,7 @@ namespace penguEats
 
     std::vector<Ingredient> InventoryService::getExpiringSoon(int days) const
     {
-        std::scoped_lock lock;
+        std::scoped_lock lock(_store.mutex());
         std::vector<Ingredient> expiring;
         if (days < 0)
         {
