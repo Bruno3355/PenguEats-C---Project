@@ -418,11 +418,45 @@ namespace penguEats
 
     void ConsoleUI::handleLogs()
     {
-        for (const auto &log : _service.listLogs())
+        const auto logs = _service.listLogs();
+        if (logs.empty())
         {
+            std::cout << "No audit logs recorded.\n";
+            return;
+        }
+
+        std::cout << "\n[Audit Logs] Total: " << logs.size() << "\n"
+                  << "Show last N entries (0 for all): ";
+        const auto nOpt = readInt("");
+        if (!nOpt || *nOpt < 0)
+        {
+            std::cout << "Invalid count.\n";
+            return;
+        }
+
+        const std::size_t total = logs.size();
+        const std::size_t count = (*nOpt == 0)
+                                      ? total
+                                      : std::min(total, static_cast<std::size_t>(*nOpt));
+        const std::size_t start = total - count;
+
+        constexpr std::size_t pageSize = 20;
+        for (std::size_t i = start; i < total; ++i)
+        {
+            const auto &log = logs[i];
             std::cout << formatTime(log.timestamp) << " | "
                       << toString(log.entityType) << " #" << log.entityId
                       << " | " << toString(log.action) << " | " << log.details << "\n";
+
+            const std::size_t printed = i - start + 1;
+            if (printed % pageSize == 0 && i + 1 < total)
+            {
+                const std::string cmd = readLine("Press Enter for more (q to quit): ");
+                if (!cmd.empty() && (cmd[0] == 'q' || cmd[0] == 'Q'))
+                {
+                    break;
+                }
+            }
         }
     }
 }
