@@ -75,7 +75,7 @@ namespace penguEats
                      "1) Ingredients \n"
                      "2) Suppliers \n"
                      "3) Record transaction\n"
-                     "4) Search / Sort \n"
+                     "4) Search ingredients \n"
                      "5) Reports \n"
                      "6) Audit logs \n"
                      "0) Exit \n";
@@ -127,7 +127,7 @@ namespace penguEats
     void ConsoleUI::handleSuppliers()
     {
         std::cout << "\n[Suppliers]\n"
-                  << "1) List 2) Create 3) Update 4) Remove\n";
+                  << "1) List / 2) Create / 3) Update / 4) Remove\n";
         const auto op = readInt("> ");
         if (!op)
         {
@@ -182,7 +182,7 @@ namespace penguEats
     void ConsoleUI::handleIngredients()
     {
         std::cout << "\n[Ingredients]\n"
-                  << "1) List active 2) Create 3) Remove (soft)\n";
+                  << "1) List active ingredients / 2) Create / 3) Remove (soft)\n";
         const auto op = readInt("> ");
         if (!op)
         {
@@ -253,19 +253,109 @@ namespace penguEats
 
         if (*op == 1)
         {
-            for (const auto &tx : _service.listTransactions())
+            const auto transactions = _service.listTransactions();
+            if (transactions.empty())
+            {
+                std::cout << "No transactions recorded.\n";
+                return;
+            }
+
+            for (const auto &tx : transactions)
             {
                 std::cout << "#" << tx.id << " | ing=#" << tx.ingredientId
+                          << " | sup=#" << tx.supplierId
                           << " | " << toString(tx.type) << " " << tx.amount
                           << " | " << formatTime(tx.timestamp) << " | " << tx.note << "\n";
             }
         }
         else if (*op == 2 || *op == 3 || *op == 4)
         {
-            const auto ingId = readInt("Ingredient ID: ");
-            const auto supId = readInt("Supplier ID (0 if none): ");
+            IngredientFilter filter{};
+            const auto ingredients = _service.searchIngredients(filter);
+            if (ingredients.empty())
+            {
+                std::cout << "No active ingredients available. Create one first.\n";
+                return;
+            }
+
+            std::cout << "\nSelect an ingredient:\n";
+            for (std::size_t i = 0; i < ingredients.size(); ++i)
+            {
+                const auto &ing = ingredients[i];
+                std::cout << "  " << (i + 1) << ") #" << ing.id << " | " << ing.name
+                          << " | qty=" << ing.quantity << " (min=" << ing.minStock << ")"
+                          << " | sup=#" << ing.supplierId << "\n";
+            }
+
+            const auto ingPick = readInt("Choice (0 to cancel): ");
+            if (!ingPick)
+            {
+                std::cout << "Invalid selection.\n";
+                return;
+            }
+            if (*ingPick == 0)
+            {
+                std::cout << "Cancelled.\n";
+                return;
+            }
+            if (*ingPick < 1 || static_cast<std::size_t>(*ingPick) > ingredients.size())
+            {
+                std::cout << "Choice out of range.\n";
+                return;
+            }
+
+            const auto &selectedIng = ingredients[static_cast<std::size_t>(*ingPick) - 1];
+            const int ingId = selectedIng.id;
+            const std::string_view ingName = selectedIng.name;
+            const int ingStock = selectedIng.quantity;
+            const int ingMinStock = selectedIng.minStock;
+
+            int supId = 0;
+            std::string_view supName;
+            const auto suppliers = _service.listSuppliers();
+            if (suppliers.empty())
+            {
+                std::cout << "\nNo suppliers registered. Using supplierId=0 (none).\n";
+            }
+            else
+            {
+                std::cout << "\n ############### \n SELECTED: \n Ingredient: [" << ingName << "]\n ###############\n";
+                std::cout << "\nSelect a supplier (0 for none, default hint: #" << selectedIng.supplierId << "):\n";
+                for (std::size_t i = 0; i < suppliers.size(); ++i)
+                {
+                    const auto &sup = suppliers[i];
+                    std::cout << "  " << (i + 1) << ") #" << sup.id << " | " << sup.name
+                              << " | " << sup.contact << "\n";
+                }
+
+                const auto supPick = readInt("Choice (0 for none): ");
+                if (!supPick)
+                {
+                    std::cout << "Invalid supplier selection.\n";
+                    return;
+                }
+                if (*supPick < 0 || static_cast<std::size_t>(*supPick) > suppliers.size())
+                {
+                    std::cout << "Supplier choice out of range.\n";
+                    return;
+                }
+                if (*supPick > 0)
+                {
+                    const auto &selectedSup = suppliers[static_cast<std::size_t>(*supPick) - 1];
+                    supId = selectedSup.id;
+                    supName = selectedSup.name;
+                }
+            }
+
+            std::cout << "\n ############### \n"
+                      << " SELECTED \n"
+                      << " - Ingredient: [ " << ingName << " ]\n"
+                      << " - Supplier: [ " << supName << " ]\n"
+                      << " - Available stock: [ " << ingStock << " ]\n"
+                      << " - Minimum stock: [ " << ingMinStock << " ]\n"
+                      << "############### \n \n";
             const auto amt = readInt("Amount (signed for Adjust): ");
-            if (!ingId || !supId || !amt)
+            if (!amt)
             {
                 std::cout << "Invalid numeric input.\n";
                 return;
@@ -274,11 +364,15 @@ namespace penguEats
 
             TxType type = TxType::In;
             if (*op == 3)
+            {
                 type = TxType::Out;
+            }
             else if (*op == 4)
+            {
                 type = TxType::Adjust;
+            }
 
-            const auto res = _service.recordTransaction(*ingId, type, *supId, *amt, note);
+            const auto res = _service.recordTransaction(ingId, type, supId, *amt, note);
             std::cout << res.message << "\n";
         }
         else if (*op == 5)

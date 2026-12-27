@@ -2,3 +2,4 @@
 clear() method:     // Remember to later request confirmation from the user before clearing the ingredients (prevent user mistake)
 Add message when there are not items (ingredients, suppliers, transactions) / empty list.
 Add more space between the messages or do not print automatically the menu after the message
+Add escape option to return to main menu
