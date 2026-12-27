@@ -65,6 +65,15 @@ namespace penguEats
             oss << std::put_time(&tm, "%Y-%m-%d %H:%M");
             return oss.str();
         }
+
+        void waitForReturnToMenu()
+        {
+            std::cout << "\n###############\n"
+                      << "Press 'Enter' to return to main menu.\n"
+                      << "###############\n";
+            std::string dummy;
+            std::getline(std::cin, dummy);
+        }
     }
 
     ConsoleUI::ConsoleUI(InventoryService &service) : _service(service) {}
@@ -91,6 +100,7 @@ namespace penguEats
             if (!choice)
             {
                 std::cout << "\nInvalid option!\n";
+                waitForReturnToMenu();
                 continue;
             }
 
@@ -98,27 +108,34 @@ namespace penguEats
             {
             case 1:
                 handleIngredients();
+                waitForReturnToMenu();
                 break;
             case 2:
                 handleSuppliers();
+                waitForReturnToMenu();
                 break;
             case 3:
                 handleTransactions();
+                waitForReturnToMenu();
                 break;
             case 4:
                 handleSearch();
+                waitForReturnToMenu();
                 break;
             case 5:
                 handleReports();
+                waitForReturnToMenu();
                 break;
             case 6:
                 handleLogs();
+                waitForReturnToMenu();
                 break;
             case 0:
                 std::cout << "\nExiting... \n\n";
                 return;
             default:
                 std::cout << "\nInvalid option!";
+                waitForReturnToMenu();
                 break;
             }
         }
