@@ -112,7 +112,6 @@ namespace penguEats
 
     void ConsoleUI::run()
     {
-        std::string choice;
         while (true)
         {
             printMenu();
@@ -164,9 +163,9 @@ namespace penguEats
     void ConsoleUI::handleSuppliers()
     {
         std::cout << "\n[Suppliers]\n"
-                  << "1) List / 2) Create / 3) Update / 4) Remove / 0) Return to main menu\n";
+                  << "(1) List / (2) Create / (3) Update / (4) Remove / (0) Return to main menu\n\n";
         const auto op = readInt("> ");
-        if (!op || *op == 0)
+        if (!op)
         {
             std::cout << "Cancelled. Returning to main menu.\n";
             return;
@@ -193,13 +192,13 @@ namespace penguEats
 
         else if (*op == 2)
         {
-            const auto name = readLineOrCancel("Name (or type '/cancel' to cancel and return to main menu)");
+            const auto name = readLineOrCancel("Name (or type '/cancel' to cancel and return to main menu): ");
             if (!name)
             {
                 std::cout << "Cancelled. Returning to main menu.\n";
                 return;
             }
-            const auto contact = readLineOrCancel("Contact (or type '/cancel' to cancel and return to main menu)");
+            const auto contact = readLineOrCancel("Contact (or type '/cancel' to cancel and return to main menu): ");
             if (!contact)
             {
                 std::cout << "Cancelled. Returning to main menu.\n";
@@ -217,13 +216,13 @@ namespace penguEats
                 std::cout << "Cancelled. Returning to main menu.\n";
                 return;
             }
-            const auto name = readLineOrCancel("Name (or type '/cancel' to cancel and return to main menu)");
+            const auto name = readLineOrCancel("Name (or type '/cancel' to cancel and return to main menu): ");
             if (!name)
             {
                 std::cout << "Cancelled. Returning to main menu.\n";
                 return;
             }
-            const auto contact = readLineOrCancel("Contact (or type '/cancel' to cancel and return to main menu)");
+            const auto contact = readLineOrCancel("Contact (or type '/cancel' to cancel and return to main menu): ");
             if (!contact)
             {
                 std::cout << "Cancelled. Returning to main menu.\n";
@@ -253,8 +252,8 @@ namespace penguEats
     void ConsoleUI::handleIngredients()
     {
         std::cout << "\n[Ingredients]\n"
-                  << "1) List active ingredients / 2) Create / 3) Remove (soft) / 0) Return to main menu\n";
-        const auto op = readInt("ID (0 to cancel): ");
+                  << "(1) List active ingredients / (2) Create / (3) Remove (soft) / (0) Return to main menu\n\n";
+        const auto op = readInt("> ");
         if (!op || *op == 0)
         {
             std::cout << "Cancelled. Returning to main menu.\n";
@@ -369,7 +368,7 @@ namespace penguEats
     void ConsoleUI::handleTransactions()
     {
         std::cout << "\n[Transactions]\n"
-                  << "1) List  2) In  3) Out  4) Adjust  5) Undo last  0) Back\n";
+                  << "(1) List  (2) In  (3) Out  (4) Adjust  (5) Undo last  (0) Back\n\n";
         const auto op = readInt("> ");
         if (!op || *op == 0)
         {
