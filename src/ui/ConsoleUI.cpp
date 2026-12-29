@@ -74,6 +74,26 @@ namespace penguEats
             std::string dummy;
             std::getline(std::cin, dummy);
         }
+
+        bool isCancelCommand(std::string_view input)
+        {
+            return input == "/Cancel" || input == "/cancel";
+        }
+
+        std::optional<std::string> readLineOrCancel(const std::string &prompt)
+        {
+            std::cout << prompt;
+            std::string line;
+            if (!std::getline(std::cin, line))
+            {
+                return std::nullopt;
+            }
+            if (isCancelCommand(line))
+            {
+                return std::nullopt;
+            }
+            return line;
+        }
     }
 
     ConsoleUI::ConsoleUI(InventoryService &service) : _service(service) {}
@@ -144,47 +164,81 @@ namespace penguEats
     void ConsoleUI::handleSuppliers()
     {
         std::cout << "\n[Suppliers]\n"
-                  << "1) List / 2) Create / 3) Update / 4) Remove\n";
+                  << "1) List / 2) Create / 3) Update / 4) Remove / 0) Return to main menu\n";
         const auto op = readInt("> ");
-        if (!op)
+        if (!op || *op == 0)
         {
-            std::cout << "Invalid input.\n";
+            std::cout << "Cancelled. Returning to main menu.\n";
+            return;
+        }
+        if (*op == 0)
+        {
+            std::cout << "Returning to main menu, \n";
             return;
         }
 
         if (*op == 1)
         {
-            for (const auto &s : _service.listSuppliers())
+            const auto suppliers = _service.listSuppliers();
+            if (suppliers.empty())
+            {
+                std::cout << "No suppliers registred.\n";
+                return;
+            }
+            for (const auto &s : suppliers)
             {
                 std::cout << "#" << s.id << " | " << s.name << " | " << s.contact << "\n";
             }
         }
+
         else if (*op == 2)
         {
-            const std::string name = readLine("Name: ");
-            const std::string contact = readLine("Contact: ");
-            const auto res = _service.createSupplier(name, contact);
-            std::cout << res.message << " (id=" << res.id << ")\n";
-        }
-        else if (*op == 3)
-        {
-            const auto id = readInt("ID: ");
-            if (!id)
+            const auto name = readLineOrCancel("Name (or type '/cancel' to cancel and return to main menu)");
+            if (!name)
             {
-                std::cout << "Invalid ID.\n";
+                std::cout << "Cancelled. Returning to main menu.\n";
                 return;
             }
-            const std::string name = readLine("New name: ");
-            const std::string contact = readLine("New contact: ");
-            const auto res = _service.updateSupplier(*id, name, contact);
+            const auto contact = readLineOrCancel("Contact (or type '/cancel' to cancel and return to main menu)");
+            if (!contact)
+            {
+                std::cout << "Cancelled. Returning to main menu.\n";
+                return;
+            }
+            const auto res = _service.createSupplier(*name, *contact);
+            std::cout << res.message << " (id=" << res.id << ")\n";
+        }
+
+        else if (*op == 3)
+        {
+            const auto id = readInt("ID (0 to cancel): ");
+            if (!id || *id == 0)
+            {
+                std::cout << "Cancelled. Returning to main menu.\n";
+                return;
+            }
+            const auto name = readLineOrCancel("Name (or type '/cancel' to cancel and return to main menu)");
+            if (!name)
+            {
+                std::cout << "Cancelled. Returning to main menu.\n";
+                return;
+            }
+            const auto contact = readLineOrCancel("Contact (or type '/cancel' to cancel and return to main menu)");
+            if (!contact)
+            {
+                std::cout << "Cancelled. Returning to main menu.\n";
+                return;
+            }
+            const auto res = _service.updateSupplier(*id, *name, *contact);
             std::cout << res.message << "\n";
         }
+
         else if (*op == 4)
         {
-            const auto id = readInt("ID: ");
-            if (!id)
+            const auto id = readInt("ID (0 to cancel): ");
+            if (!id || *id == 0)
             {
-                std::cout << "Invalid ID.\n";
+                std::cout << "Cancelled. Returning to main menu.\n";
                 return;
             }
             const auto res = _service.removeSupplier(*id);
@@ -199,11 +253,11 @@ namespace penguEats
     void ConsoleUI::handleIngredients()
     {
         std::cout << "\n[Ingredients]\n"
-                  << "1) List active ingredients / 2) Create / 3) Remove (soft)\n";
-        const auto op = readInt("> ");
-        if (!op)
+                  << "1) List active ingredients / 2) Create / 3) Remove (soft) / 0) Return to main menu\n";
+        const auto op = readInt("ID (0 to cancel): ");
+        if (!op || *op == 0)
         {
-            std::cout << "Invalid input.\n";
+            std::cout << "Cancelled. Returning to main menu.\n";
             return;
         }
 
@@ -219,22 +273,77 @@ namespace penguEats
         else if (*op == 2)
         {
             IngredientInput input{};
-            input.name = readLine("Name: ");
-            input.description = readLine("Description: ");
-            const auto cost = readDouble("Unit cost: ");
-            const auto qty = readInt("Initial quantity: ");
-            const auto minStock = readInt("Min stock: ");
-            const auto supplierId = readInt("Supplier ID (0 for none): ");
-            const auto days = readInt("Expires in N days: ");
-            if (!cost || !qty || !minStock || !supplierId || !days)
+            const auto name = readLineOrCancel("Name (or type '/cancel' to cancel and return to main menu): ");
+            if (!name)
             {
-                std::cout << "Invalid numeric input.\n";
+                std::cout << "Cancelled. Returning to main menu.\n";
+                return;
+            }
+            input.name = *name;
+
+            const auto desc = readLineOrCancel("Description (or type '/cancel' to cancel and return to main menu): ");
+            if (!desc)
+            {
+                std::cout << "Cancelled. Returning to main menu.\n";
+                return;
+            }
+            input.description = *desc;
+
+            const auto cost = readDouble("Unit cost (-1 to cancel): ");
+            if (!cost || *cost < 0.0)
+            {
+                std::cout << "Cancelled. Returning to main menu.\n";
                 return;
             }
             input.cost = *cost;
+
+            const auto qty = readInt("Initial quantity (-1 to cancel): ");
+            if (!qty || *qty < 0)
+            {
+                std::cout << "Cancelled. Returning to main menu.\n";
+                return;
+            }
             input.quantity = *qty;
+
+            const auto minStock = readInt("Min stock (-1 to cancel): ");
+            if (!minStock || *minStock < 0)
+            {
+                std::cout << "Cancelled. Returning to main menu.\n";
+                return;
+            }
             input.minStock = *minStock;
-            input.supplierId = *supplierId;
+
+            const auto suppliers = _service.listSuppliers();
+            if (!suppliers.empty())
+            {
+                std::cout << "\nSuppliers (0 for none, -1 to cancel):\n";
+                for (std::size_t i = 0; i < suppliers.size(); ++i)
+                {
+                    std::cout << "  " << (i + 1) << ") #" << suppliers[i].id
+                              << " | " << suppliers[i].name << "\n";
+                }
+                const auto supPick = readInt("Choice: ");
+                if (!supPick || *supPick < -1 || static_cast<std::size_t>(*supPick) > suppliers.size())
+                {
+                    std::cout << "Cancelled or invalid choice. Returning to main menu.\n";
+                    return;
+                }
+                if (*supPick == -1)
+                {
+                    std::cout << "Cancelled. Returning to main menu.\n";
+                    return;
+                }
+                input.supplierId = (*supPick == 0)
+                                       ? 0
+                                       : suppliers[static_cast<std::size_t>(*supPick) - 1].id;
+            }
+
+            const auto days = readInt("Expires in N days (-1 to cancel): ");
+            if (!days || *days < 0)
+            {
+                std::cout << "Cancelled. Returning to main menu.\n";
+                return;
+            }
             input.expiresAt = std::chrono::system_clock::now() + std::chrono::hours(24 * (*days));
 
             const auto res = _service.createIngredient(input);
@@ -242,10 +351,10 @@ namespace penguEats
         }
         else if (*op == 3)
         {
-            const auto id = readInt("Ingredient ID: ");
-            if (!id)
+            const auto id = readInt("Ingredient ID (0 to cancel): ");
+            if (!id || *id == 0)
             {
-                std::cout << "invalid ID.\n";
+                std::cout << "Cancelled. Returning to main menu.\n";
                 return;
             }
             const auto res = _service.removeIngredient(*id);
@@ -260,11 +369,11 @@ namespace penguEats
     void ConsoleUI::handleTransactions()
     {
         std::cout << "\n[Transactions]\n"
-                  << "1) List  2) In  3) Out  4) Adjust  5) Undo last\n";
+                  << "1) List  2) In  3) Out  4) Adjust  5) Undo last  0) Back\n";
         const auto op = readInt("> ");
-        if (!op)
+        if (!op || *op == 0)
         {
-            std::cout << "Invalid input.\n";
+            std::cout << "Returning to main menu.\n";
             return;
         }
 
@@ -276,7 +385,6 @@ namespace penguEats
                 std::cout << "No transactions recorded.\n";
                 return;
             }
-
             for (const auto &tx : transactions)
             {
                 std::cout << "#" << tx.id << " | ing=#" << tx.ingredientId
@@ -305,39 +413,26 @@ namespace penguEats
             }
 
             const auto ingPick = readInt("Choice (0 to cancel): ");
-            if (!ingPick)
+            if (!ingPick || *ingPick == 0)
             {
-                std::cout << "Invalid selection.\n";
-                return;
-            }
-            if (*ingPick == 0)
-            {
-                std::cout << "Cancelled.\n";
+                std::cout << "Cancelled. Returning to main menu.\n";
                 return;
             }
             if (*ingPick < 1 || static_cast<std::size_t>(*ingPick) > ingredients.size())
             {
-                std::cout << "Choice out of range.\n";
+                std::cout << "Choice out of range. Returning to main menu.\n";
                 return;
             }
 
             const auto &selectedIng = ingredients[static_cast<std::size_t>(*ingPick) - 1];
             const int ingId = selectedIng.id;
-            const std::string_view ingName = selectedIng.name;
-            const int ingStock = selectedIng.quantity;
-            const int ingMinStock = selectedIng.minStock;
 
             int supId = 0;
-            std::string_view supName;
             const auto suppliers = _service.listSuppliers();
-            if (suppliers.empty())
+            if (!suppliers.empty())
             {
-                std::cout << "\nNo suppliers registered. Using supplierId=0 (none).\n";
-            }
-            else
-            {
-                std::cout << "\n ############### \n SELECTED: \n Ingredient: [" << ingName << "]\n ###############\n";
-                std::cout << "\nSelect a supplier (0 for none, default hint: #" << selectedIng.supplierId << "):\n";
+                std::cout << "\nSelect a supplier (0 for none, -1 to cancel, hint: #"
+                          << selectedIng.supplierId << "):\n";
                 for (std::size_t i = 0; i < suppliers.size(); ++i)
                 {
                     const auto &sup = suppliers[i];
@@ -345,39 +440,36 @@ namespace penguEats
                               << " | " << sup.contact << "\n";
                 }
 
-                const auto supPick = readInt("Choice (0 for none): ");
-                if (!supPick)
+                const auto supPick = readInt("Choice: ");
+                if (!supPick || *supPick == -1)
                 {
-                    std::cout << "Invalid supplier selection.\n";
+                    std::cout << "Cancelled. Returning to main menu.\n";
                     return;
                 }
                 if (*supPick < 0 || static_cast<std::size_t>(*supPick) > suppliers.size())
                 {
-                    std::cout << "Supplier choice out of range.\n";
+                    std::cout << "Supplier choice out of range. Returning to main menu.\n";
                     return;
                 }
                 if (*supPick > 0)
                 {
-                    const auto &selectedSup = suppliers[static_cast<std::size_t>(*supPick) - 1];
-                    supId = selectedSup.id;
-                    supName = selectedSup.name;
+                    supId = suppliers[static_cast<std::size_t>(*supPick) - 1].id;
                 }
             }
 
-            std::cout << "\n ############### \n"
-                      << " SELECTED \n"
-                      << " - Ingredient: [ " << ingName << " ]\n"
-                      << " - Supplier: [ " << supName << " ]\n"
-                      << " - Available stock: [ " << ingStock << " ]\n"
-                      << " - Minimum stock: [ " << ingMinStock << " ]\n"
-                      << "############### \n \n";
-            const auto amt = readInt("Amount (signed for Adjust): ");
-            if (!amt)
+            const auto amt = readInt("Amount (0 to cancel, signed for Adjust): ");
+            if (!amt || *amt == 0)
             {
-                std::cout << "Invalid numeric input.\n";
+                std::cout << "Cancelled. Returning to main menu.\n";
                 return;
             }
-            const std::string note = readLine("Note: ");
+
+            const auto note = readLineOrCancel("Note (or type '/cancel' to cancel and return to main menu): ");
+            if (!note)
+            {
+                std::cout << "Cancelled. Returning to main menu.\n";
+                return;
+            }
 
             TxType type = TxType::In;
             if (*op == 3)
@@ -389,7 +481,7 @@ namespace penguEats
                 type = TxType::Adjust;
             }
 
-            const auto res = _service.recordTransaction(ingId, type, supId, *amt, note);
+            const auto res = _service.recordTransaction(ingId, type, supId, *amt, *note);
             std::cout << res.message << "\n";
         }
         else if (*op == 5)
@@ -443,11 +535,16 @@ namespace penguEats
         }
 
         std::cout << "\n[Audit Logs] Total: " << logs.size() << "\n"
-                  << "Show last N entries (0 for all): ";
+                  << "Show last N entries (0 for all, -1 to cancel): ";
         const auto nOpt = readInt("");
-        if (!nOpt || *nOpt < 0)
+        if (!nOpt)
         {
             std::cout << "Invalid count.\n";
+            return;
+        }
+        if (*nOpt < 0)
+        {
+            std::cout << "Cancelled. Returning to main menu.\n";
             return;
         }
 
@@ -468,9 +565,10 @@ namespace penguEats
             const std::size_t printed = i - start + 1;
             if (printed % pageSize == 0 && i + 1 < total)
             {
-                const std::string cmd = readLine("Press Enter for more (q to quit): ");
-                if (!cmd.empty() && (cmd[0] == 'q' || cmd[0] == 'Q'))
+                const auto cmd = readLineOrCancel("Press Enter for more (/cancel to quit): ");
+                if (!cmd)
                 {
+                    std::cout << "Cancelled. Returning to main menu.\n";
                     break;
                 }
             }
