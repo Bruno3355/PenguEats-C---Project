@@ -18,14 +18,6 @@ namespace penguEats
             std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
         }
 
-        std::string readLine(const std::string &prompt)
-        {
-            std::cout << prompt;
-            std::string line;
-            std::getline(std::cin, line);
-            return line;
-        }
-
         std::optional<int> readInt(const std::string &prompt)
         {
             std::cout << prompt;
@@ -104,7 +96,7 @@ namespace penguEats
                      "1) Ingredients \n"
                      "2) Suppliers \n"
                      "3) Record transaction\n"
-                     "4) Search ingredients \n"
+                     "4) Search / Sort ingredients \n"
                      "5) Reports \n"
                      "6) Audit logs \n"
                      "0) Exit \n";
@@ -497,13 +489,89 @@ namespace penguEats
     void ConsoleUI::handleSearch()
     {
         IngredientFilter filter{};
-        filter.nameQuery = readLine("Name/description query (blank for any): ");
-        const auto results = _service.searchIngredients(filter);
-        for (const auto &ing : results)
+        const auto query = readLineOrCancel("Name/description query (blank for any, '/cancel' to abort): ");
+        if (!query)
         {
-            std::cout << "#" << ing.id << " | " << ing.name
-                      << " | qty=" << ing.quantity << " (min=" << ing.minStock << ")"
-                      << " | cost=" << ing.cost << "\n";
+            std::cout << "Cancelled. Returning to main menu.\n";
+            return;
+        }
+        filter.nameQuery = *query;
+
+        auto results = _service.searchIngredients(filter);
+        if (results.empty())
+        {
+            std::cout << "No matching ingredients found.\n";
+            return;
+        }
+
+        auto printResults = [](const std::vector<Ingredient> &items)
+        {
+            std::cout << "\n###############\n";
+            for (const auto &ing : items)
+            {
+                std::cout << "#" << ing.id << " | " << ing.name
+                          << " | qty=" << ing.quantity << " (min=" << ing.minStock << ")"
+                          << " | cost=" << ing.cost << "\n";
+            }
+            std::cout << "\n###############\n";
+        };
+
+        printResults(results);
+
+        while (true)
+        {
+            std::cout << "\n # Sort results by:\n"
+                      << "  (1) ID  / "
+                      << "  (2) Name  / "
+                      << "  (3) Quantity  / "
+                      << "  (4) Min stock  / "
+                      << "  (5) Cost  / "
+                      << "  (0) Exit\n";
+
+            const auto choice = readInt("> ");
+            if (!choice || *choice == 0)
+            {
+                break;
+            }
+
+            IngredientSortBy sortBy = IngredientSortBy::None;
+            switch (*choice)
+            {
+            case 1:
+                sortBy = IngredientSortBy::Id;
+                break;
+            case 2:
+                sortBy = IngredientSortBy::Name;
+                break;
+            case 3:
+                sortBy = IngredientSortBy::Quantity;
+                break;
+            case 4:
+                sortBy = IngredientSortBy::MinStock;
+                break;
+            case 5:
+                sortBy = IngredientSortBy::Cost;
+                break;
+            default:
+                std::cout << "Invalid sort option. Please choose 0-5.\n";
+                continue;
+            }
+
+            const auto dirInput = readLineOrCancel("Order [A]scending / [D]escending (default A, '/cancel' to done): ");
+            if (!dirInput)
+            {
+                break;
+            }
+
+            SortOrder order = SortOrder::Ascending;
+            if (!dirInput->empty() && ((*dirInput)[0] == 'd' || (*dirInput)[0] == 'D'))
+            {
+                order = SortOrder::Descending;
+            }
+
+            results = _service.sortIngredients(std::move(results), sortBy, order);
+            std::cout << "\nSorted results:\n";
+            printResults(results);
         }
     }
 

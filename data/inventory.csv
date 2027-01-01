@@ -1,0 +1,14 @@
+INVENTORY;1
+S;1;Primary Supplier;+xx xxx-xxxx
+S;2;Fast Supplier;+55 xxx-xxxx
+I;1;1;Carrot;A vegetable;Other;Fresh;1799438865;1.5;49;10;0;1798834065
+I;2;1;Salmon;A fish;Other;Fresh;1799179721;10.5;33;5;0;1798834121
+I;3;1;Orange;A delicious fruit;Other;Fresh;1799870949;3;100;20;0;1798834149
+L;1;1798834065;Ingredient;1;Create;Created ingredient 'Carrot' (qty=49, cost=1.50)
+L;2;1798834121;Ingredient;2;Create;Created ingredient 'Salmon' (qty=33, cost=10.50)
+L;3;1798834149;Ingredient;3;Create;Created ingredient 'Orange' (qty=100, cost=3.00)
+L;4;1798834168;Supplier;1;Create;Created supplier 'Primary Supplier'
+L;5;1798834182;Supplier;2;Create;Created supplier 'Fast Supplier'
+T;1;1;In;0;49;Initial stock;1798834065
+T;2;2;In;0;33;Initial stock;1798834121
+T;3;3;In;0;100;Initial stock;1798834149

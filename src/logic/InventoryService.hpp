@@ -36,6 +36,21 @@ namespace penguEats
         bool includeInactive = false;
     };
 
+    enum class IngredientSortBy
+    {
+        None,
+        Id,
+        Name,
+        Quantity,
+        MinStock,
+        Cost
+    };
+    enum class SortOrder
+    {
+        Ascending,
+        Descending
+    };
+
     struct InventoryStats
     {
         int activeIngredients = 0;
@@ -60,6 +75,10 @@ namespace penguEats
         ServiceResult removeIngredient(int id); // Soft delete
         std::optional<Ingredient> findIngredientById(int id) const;
         std::vector<Ingredient> searchIngredients(const IngredientFilter &filter) const;
+        std::vector<Ingredient> sortIngredients(
+            std::vector<Ingredient> items,
+            IngredientSortBy sortBy,
+            SortOrder order = SortOrder::Ascending) const;
 
         ServiceResult recordTransaction(int ingredientId, TxType type, int supplierId, int amount, const std::string &note);
         ServiceResult undoLastTransaction();

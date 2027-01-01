@@ -4,7 +4,7 @@ A command-line inventory management system (C++) for PenguEats, a fictional seaf
 This repository and project are being created and developed for the course "Project: General Programming with C/C++" at IU: International University of Applied Sciences.
 
 ## Architecture
-(Initial prediction. Possible changes in the future)
+
 
 ### Projected operations:
 - Add, edit, deactivate, list, search, and sort ingredients;

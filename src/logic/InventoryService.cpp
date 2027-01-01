@@ -8,6 +8,7 @@
 #include <mutex>
 #include <sstream>
 #include <utility>
+#include <string_view>
 
 namespace penguEats
 {
@@ -350,6 +351,63 @@ namespace penguEats
             matches.push_back(ing);
         }
         return matches;
+    }
+
+    std::vector<Ingredient> InventoryService::sortIngredients(std::vector<Ingredient> items,
+                                                              IngredientSortBy sortBy,
+                                                              SortOrder order) const
+    {
+        if (sortBy == IngredientSortBy::None || items.size() <= 1)
+        {
+            return items;
+        }
+
+        const bool descending = (order == SortOrder::Descending);
+
+        std::stable_sort(items.begin(), items.end(), [&](const Ingredient &a, const Ingredient &b)
+                         {
+            int cmp = 0;
+
+            switch (sortBy)
+            {
+            case IngredientSortBy::None:
+                return false;
+            case IngredientSortBy::Id:
+                if (a.id != b.id)
+                    cmp = (a.id < b.id) ? -1 : 1;
+                break;
+            case IngredientSortBy::Name:
+            {
+                const std::string nameA = toLowerCopy(a.name);
+                const std::string nameB = toLowerCopy(b.name);
+                if (nameA != nameB)
+                    cmp = (nameA < nameB) ? -1 : 1;
+                break;
+            }
+            case IngredientSortBy::Quantity:
+                if (a.quantity != b.quantity)
+                    cmp = (a.quantity < b.quantity) ? -1 : 1;
+                break;
+            case IngredientSortBy::MinStock:
+                if (a.minStock != b.minStock)
+                    cmp = (a.minStock < b.minStock) ? -1 : 1;
+                break;
+            case IngredientSortBy::Cost:
+                if (a.cost != b.cost)
+                    cmp = (a.cost < b.cost) ? -1 : 1;
+                break;
+            }
+
+            if (cmp == 0)
+            {
+                if (a.id == b.id)
+                    return false;
+                return descending ? (a.id > b.id) : (a.id < b.id);
+            }
+
+            return descending ? (cmp > 0) : (cmp < 0); });
+
+        return items;
     }
 
     // Transactions
